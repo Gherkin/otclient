@@ -19,17 +19,20 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     concurrency:
-      group: otclient-${{ github.workflow }}-${{ github.ref }}-${{ matrix.buildtype }}
+      group: otclient-${{ github.workflow }}-${{ github.ref }}-${{ matrix.os }}-${{ matrix.buildtype }}
       cancel-in-progress: true
 
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15]
-        buildtype: [macos-release]
         include:
           - os: macos-15
+            buildtype: macos-release
             triplet: arm64-osx
+            cmake_build_type: Release
+          - os: macos-15-intel
+            buildtype: macos-release
+            triplet: x64-osx
             cmake_build_type: Release
 
     steps:
@@ -58,9 +61,9 @@ jobs:
             ${{ github.workspace }}/vcpkg/downloads
             ${{ github.workspace }}/vcpkg/installed
             ${{ github.workspace }}/vcpkg/buildtrees
-          key: vcpkg-${{ matrix.os }}-${{ matrix.buildtype }}-${{ steps.hash.outputs.hash }}
+          key: vcpkg-${{ matrix.os }}-${{ matrix.triplet }}-${{ matrix.buildtype }}-${{ steps.hash.outputs.hash }}
           restore-keys: |
-            vcpkg-${{ matrix.buildtype }}-
+            vcpkg-${{ matrix.os }}-${{ matrix.triplet }}-${{ matrix.buildtype }}-
 
       - name: Setup Python
         id: python
