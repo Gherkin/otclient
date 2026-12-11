@@ -3,6 +3,10 @@ local smartWalkDir = nil
 local walkEvent = nil
 local lastTurn = 0
 local nextWalkDir = nil
+-- True when the buffered step came from key auto-repeat, not a fresh press.
+-- Such a step only runs while a walk key is still held, so releasing the
+-- key mid-step does not walk one more tile.
+local nextWalkFromRepeat = false
 local lastCancelWalkTime = 0
 
 
@@ -71,8 +75,14 @@ local function canChangeFloor(pos, deltaZ)
     return fromTile and fromTile:hasElevation(3) and toTile:isWalkable()
 end
 
+--- Returns true while at least one walk key is held down.
+local function isWalkKeyHeld()
+    return #smartWalkDirs > 0
+end
+
 --- Makes the player walk in the given direction.
-local function walk(dir)
+-- @param repeated true when the walk comes from key auto-repeat
+local function walk(dir, repeated)
     local player = g_game.getLocalPlayer()
     if not player or g_game.isDead() or player:isDead() then
         return
@@ -99,10 +109,12 @@ local function walk(dir)
 
     if not player:canWalk() then
         nextWalkDir = dir
+        nextWalkFromRepeat = repeated == true
         return
     end
 
     nextWalkDir = nil
+    nextWalkFromRepeat = false
 
     if g_game.getFeature(GameAllowPreWalk) then
         local toPos = Position.translatedToDirection(player:getPosition(), dir)
@@ -122,15 +134,19 @@ local function walk(dir)
 end
 
 --- Adds a walk event with an optional delay.
-local function addWalkEvent(dir, delay)
+-- @param repeated true when the walk comes from key auto-repeat
+local function addWalkEvent(dir, delay, repeated)
     if g_clock.millis() - lastCancelWalkTime > 20 then
         cancelWalkEvent()
         lastCancelWalkTime = g_clock.millis()
     end
 
     local action = function()
+        if repeated and not isWalkKeyHeld() then
+            return
+        end
         if g_keyboard.getModifiers() == KeyboardNoModifier then
-            walk(smartWalkDir or dir)
+            walk(smartWalkDir or dir, repeated)
         end
     end
 
@@ -138,8 +154,9 @@ local function addWalkEvent(dir, delay)
 end
 
 --- Initiates a smart walk in the given direction.
-function smartWalk(dir)
-    addWalkEvent(dir)
+-- @param repeated true when the walk comes from key auto-repeat
+function smartWalk(dir, repeated)
+    addWalkEvent(dir, nil, repeated)
 end
 
 --- Changes the current walking direction.
@@ -229,10 +246,17 @@ end
 --- Handles the end of a walking event.
 local function onWalkFinish(player)
     if nextWalkDir then
+        if nextWalkFromRepeat and not isWalkKeyHeld() then
+            -- The key was released during the step: drop the repeat step.
+            nextWalkDir = nil
+            nextWalkFromRepeat = false
+            return
+        end
+
         if not g_game.getFeature(GameAllowPreWalk) then
-            walk(nextWalkDir)
+            walk(nextWalkDir, nextWalkFromRepeat)
         else
-            addWalkEvent(nextWalkDir, 50)
+            addWalkEvent(nextWalkDir, 50, nextWalkFromRepeat)
         end
     end
 end
@@ -297,7 +321,10 @@ function bindWalkKey(key, dir)
         changeWalkDir(dir, true)
     end, gameRootPanel, true)
 
-    g_keyboard.bindKeyPress(key, function() smartWalk(dir) end, gameRootPanel)
+    -- autoRepeatTicks is 0 for the first press and > 0 for auto-repeat.
+    g_keyboard.bindKeyPress(key, function(widget, keyCode, autoRepeatTicks)
+        smartWalk(dir, autoRepeatTicks ~= nil and autoRepeatTicks > 0)
+    end, gameRootPanel)
 end
 
 function bindTurnKey(key, dir)
