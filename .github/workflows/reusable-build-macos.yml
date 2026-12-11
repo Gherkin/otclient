@@ -96,6 +96,13 @@ jobs:
       - name: Install CMake and Ninja
         uses: lukka/get-cmake@v4.3.4
 
+      # Intel runners keep Homebrew in /usr/local, and Homebrew's libpng headers
+      # in /usr/local/include shadow the vcpkg libpng (which has APNG support).
+      - name: Hide Homebrew libpng headers (Intel)
+        if: matrix.triplet == 'x64-osx'
+        run: |
+          brew unlink libpng || true
+          ls -la /usr/local/include/png* /usr/local/include/libpng* || echo "no Homebrew png headers in /usr/local/include"
 
       - name: Configure and Build
         env:
@@ -115,28 +122,6 @@ jobs:
             -DTOGGLE_BOT_PROTECTION=OFF
 
           cmake --build "${BUILD_DIR}" --target otclient
-
-      - name: Diagnose libpng APNG headers (temporary)
-        if: failure() && matrix.triplet == 'x64-osx'
-        env:
-          BUILD_DIR: build-${{ matrix.buildtype }}
-        run: |
-          echo "== png headers under /usr/local/include =="
-          ls -la /usr/local/include/png* /usr/local/include/libpng* || true
-          echo "== brew libpng =="
-          brew list --versions libpng || true
-          echo "== vcpkg png headers =="
-          ls -la "${BUILD_DIR}/vcpkg_installed/x64-osx/include/" | grep -i png || true
-          echo "== APNG in vcpkg pnglibconf.h / png.h =="
-          grep -n "APNG" "${BUILD_DIR}/vcpkg_installed/x64-osx/include/pnglibconf.h" || echo "no APNG in pnglibconf.h"
-          grep -c "APNG" "${BUILD_DIR}/vcpkg_installed/x64-osx/include/png.h" || echo "no APNG in png.h"
-          echo "== headers included when compiling apngloader.cpp (-H) =="
-          UNITY_SRC=$(grep -l "apngloader.cpp" "${BUILD_DIR}"/src/CMakeFiles/otclient_core.dir/Unity/*.cxx | head -n 1)
-          echo "apngloader.cpp is in ${UNITY_SRC}"
-          OBJ="src/CMakeFiles/otclient_core.dir/Unity/$(basename "${UNITY_SRC}").o"
-          CMD=$(ninja -C "${BUILD_DIR}" -t commands "${OBJ}" | tail -n 1)
-          cd "${BUILD_DIR}"
-          eval "${CMD} -H -fsyntax-only" 2>&1 | grep -i -E "png|error" | head -n 60 || true
 
       - name: Create app bundle archive
         env:
