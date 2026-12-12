@@ -193,7 +193,7 @@ end
 
 --- Gets the count of active bottom action bars
 function getActiveBottomBars()
-    if #actionBars == 0 then
+    if #actionBars == 0 or not isActionBarSupported() then
         return 0
     end
     local count = 0
@@ -208,7 +208,7 @@ end
 
 --- Gets the count of active right action bars
 function getActiveRightBars()
-    if #actionBars == 0 then
+    if #actionBars == 0 or not isActionBarSupported() then
         return 0
     end
     local count = 0
@@ -222,7 +222,7 @@ function getActiveRightBars()
 end
 
 function getActiveLeftBars()
-    if #actionBars == 0 then
+    if #actionBars == 0 or not isActionBarSupported() then
         return 0
     end
     local count = 0
@@ -377,8 +377,35 @@ function ActionBarController:onTerminate()
     disconnecting()
 end
 
+-- Action bars are not part of old clients. Below this client version they stay
+-- hidden, whatever the saved settings say. Old clients use the hotkeys window.
+local MIN_CLIENT_VERSION = 1100
+
+function isActionBarSupported()
+    return g_game.getClientVersion() >= MIN_CLIENT_VERSION
+end
+
+local function hideAllActionBars()
+    for _, actionbar in ipairs(actionBars) do
+        actionbar:setVisible(false)
+        actionbar:setOn(false)
+    end
+    for _, actionbar in pairs(activeActionBars) do
+        unbindActionBarEvent(actionbar)
+    end
+    activeActionBars = {}
+    updateActionBarEventSubscriptions()
+    if resizeLockButtons then
+        resizeLockButtons()
+    end
+end
+
 --- Handles game start event
 function ActionBarController:onGameStart()
+    if not isActionBarSupported() then
+        hideAllActionBars()
+        return
+    end
     onCreateActionBars()
     
     -- Ensure fresh cache
@@ -771,7 +798,7 @@ function configureActionBar(key, value)
     local n = map[key]
     if not n then return end
     local actionbar = actionBars[n]
-    if actionbar then
+    if actionbar and isActionBarSupported() then
         ApiJson.setBarVisibility(n, key, value)
         actionbar:setVisible(value)
         actionbar:setOn(value)

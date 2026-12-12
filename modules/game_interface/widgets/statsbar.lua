@@ -992,8 +992,20 @@ local function onStatsMousePress(tab, mousePos, mouseButton)
     end
 end
 
+-- The customisable stats bars are not part of old clients. Below this client
+-- version they stay hidden, whatever the saved settings say.
+local MIN_CLIENT_VERSION = 1100
+
+function StatsBar.isSupported()
+    return g_game.getClientVersion() >= MIN_CLIENT_VERSION
+end
+
 function StatsBar.reloadCurrentTab()
     if currentStats.dimension == "hide" or currentStats.placement == "hide" then
+        return
+    end
+    if not StatsBar.isSupported() then
+        StatsBar.hideAll()
         return
     end
 

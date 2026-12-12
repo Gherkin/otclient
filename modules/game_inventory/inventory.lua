@@ -225,6 +225,69 @@ local function refreshInventory_panel()
     end
 end
 
+-- Below this client version the inventory uses the classic layout: text
+-- buttons (Options, Help, Skills, Battle, VIP, Logout) instead of the icon
+-- panel, the combat buttons level with the amulet, Stop/Options/Help under
+-- them, and the condition icons in the box where Soul is shown otherwise.
+local CLASSIC_LAYOUT_MAX_CLIENT_VERSION = 1100
+local CLASSIC_PANEL_HEIGHT = 175
+local DEFAULT_PANEL_HEIGHT = 162
+local CLASSIC_COMBAT_MARGIN_TOP = 15 -- moves the combat buttons from helmet level to amulet level
+local CLASSIC_STOP_HEIGHT = 16
+local DEFAULT_STOP_HEIGHT = 13
+local CLASSIC_BUTTONS = {'classicOptions', 'classicHelp', 'classicSkills', 'classicBattle', 'classicVip',
+                         'classicLogout'}
+
+function isClassicLayout()
+    return g_game.getClientVersion() < CLASSIC_LAYOUT_MAX_CLIENT_VERSION
+end
+
+local function applyClassicLayout()
+    local ui = inventoryController.ui
+    local onPanel = ui.onPanel
+    local classic = isClassicLayout()
+
+    for _, id in ipairs(CLASSIC_BUTTONS) do
+        onPanel[id]:setVisible(classic)
+    end
+    onPanel.soulPanel:setVisible(not classic)
+    onPanel.standPosture:setMarginTop(classic and CLASSIC_COMBAT_MARGIN_TOP or 0)
+
+    local stop = onPanel.stop
+    local icons = onPanel.icons
+    stop:breakAnchors()
+    icons:breakAnchors()
+    stop:addAnchor(AnchorLeft, 'defense', AnchorLeft)
+    stop:addAnchor(AnchorRight, 'standPosture', AnchorRight)
+    if classic then
+        -- Stop under the combat buttons, condition icons in the Soul box.
+        stop:addAnchor(AnchorTop, 'defense', AnchorBottom)
+        stop:setMarginTop(5)
+        stop:setHeight(CLASSIC_STOP_HEIGHT)
+        -- Same anchors as soulPanel in inventory.otui.
+        icons:addAnchor(AnchorLeft, 'amulet', AnchorLeft)
+        icons:addAnchor(AnchorRight, 'amulet', AnchorRight)
+        icons:addAnchor(AnchorTop, 'ring', AnchorBottom)
+        icons:addAnchor(AnchorBottom, 'boots', AnchorBottom)
+        icons:setMarginTop(3)
+    else
+        -- The layout from inventory.otui.
+        stop:addAnchor(AnchorBottom, 'parent', AnchorBottom)
+        stop:setMarginTop(0)
+        stop:setHeight(DEFAULT_STOP_HEIGHT)
+        icons:addAnchor(AnchorLeft, 'changeSize', AnchorLeft)
+        icons:addAnchor(AnchorRight, 'backpack', AnchorRight)
+        icons:addAnchor(AnchorTop, 'stop', AnchorTop)
+        icons:addAnchor(AnchorBottom, 'parent', AnchorBottom)
+        icons:setMarginTop(0)
+    end
+
+    if not inventoryShrink then
+        ui.panelHeight = classic and CLASSIC_PANEL_HEIGHT or DEFAULT_PANEL_HEIGHT
+        ui:setHeight(ui.panelHeight)
+    end
+end
+
 local function refreshInventorySizes()
     if inventoryShrink then
         inventoryController.ui:setOn(false)
@@ -236,6 +299,7 @@ local function refreshInventorySizes()
         inventoryController.ui.offPanel:hide()
         refreshInventory_panel()
     end
+    applyClassicLayout()
     combatEvent()
     walkEvent()
     modules.game_mainpanel.reloadMainPanelSizes()
@@ -267,6 +331,9 @@ function inventoryController:onInit()
         onCheckChange = onSetSafeFight
     })
     connect(inventoryController.ui.offPanel.pvp, {
+        onCheckChange = onSetSafeFight
+    })
+    connect(inventoryController.ui.onPanel.safeFight, {
         onCheckChange = onSetSafeFight
     })
     connect(inventoryController.ui.onPanel.expert, {
@@ -348,6 +415,13 @@ function inventoryController:onGameStart()
     end
     inventoryController.ui.onPanel.purseButton:setVisible(g_game.getFeature(GamePurseSlot))
 
+    -- Without PvP modes, use the old small secure mode hand instead of the large
+    -- PvP button. The hand sits where the expert button is on newer versions.
+    local onPanel = inventoryController.ui.onPanel
+    onPanel.safeFight:setVisible(not showPVPMode)
+    onPanel.pvp:setVisible(showPVPMode)
+    onPanel.safeFight:setChecked(not g_game.isSafeFight())
+
     if isPlayerMonk() and player then
         local leftItem = player:getInventoryItem(InventorySlotLeft)
         if leftItem then
@@ -397,9 +471,11 @@ function onSetSafeFight(self, checked)
     if not checked then
         inventoryController.ui.onPanel.pvp:setChecked(false)
         inventoryController.ui.offPanel.pvp:setChecked(false)
+        inventoryController.ui.onPanel.safeFight:setChecked(false)
       else
-        inventoryController.ui.onPanel.pvp:setChecked(true)  
-        inventoryController.ui.offPanel.pvp:setChecked(true)  
+        inventoryController.ui.onPanel.pvp:setChecked(true)
+        inventoryController.ui.offPanel.pvp:setChecked(true)
+        inventoryController.ui.onPanel.safeFight:setChecked(true)
       end
     g_game.setSafeFight(not checked)
     if not checked then

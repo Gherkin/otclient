@@ -115,6 +115,48 @@ PhantomMiniWindow
     $pressed !disabled:
       image-clip: 20 20 20 20
 
+  // Classic controls for old client versions: floor arrows next to the zoom
+  // buttons and a Centre button. minimap.lua shows them instead of the floor
+  // indicator and the full map button.
+  UIButton
+    id: classicFloorUp
+    image-source: /images/ui/buttons/automap-button-moveup-up
+    anchors.left: zoomOut.right
+    anchors.top: zoomOut.top
+    margin-left: 4
+    size: 20 20
+    visible: false
+    !tooltip: tr('One floor up')
+    @onClick: upLayer()
+
+    $pressed:
+      image-source: /images/ui/buttons/automap-button-moveup-down
+
+  UIButton
+    id: classicFloorDown
+    image-source: /images/ui/buttons/automap-button-movedown-up
+    anchors.left: zoomIn.right
+    anchors.top: zoomIn.top
+    margin-left: 4
+    size: 20 20
+    visible: false
+    !tooltip: tr('One floor down')
+    @onClick: downLayer()
+
+    $pressed:
+      image-source: /images/ui/buttons/automap-button-movedown-down
+
+  TopToggleButton
+    id: classicCentre
+    !text: tr('Centre')
+    anchors.right: layersPanel.right
+    anchors.bottom: minimapBorder.bottom
+    font: cipsoftFont
+    color: #ffffffff
+    size: 44 13
+    visible: false
+    @onClick: resetMap()
+
   UIWidget
     id: rosePanel
     anchors.top: minimapBorder.top

@@ -23,6 +23,12 @@ ChaseModeBox < UICheckBox
   $checked:
     image-clip: 20 20 20 20
 
+ClassicTextButton < TopToggleButton
+  font: cipsoftFont
+  color: #ffffffff
+  height: 16
+  visible: false
+
 ConditionWidget < UIWidget
   size: 10 10
 
@@ -141,6 +147,18 @@ PhantomMiniWindow
         image-source: /data/images/inventory/button-expert-disabled
 
 
+    // Old-style secure mode hand. Shown instead of the large PvP button on
+    // versions without PvP modes; it takes the place of the expert button.
+    SafeFightBox
+      id: safeFight
+      anchors.right: standPosture.right
+      anchors.top: followPosture.bottom
+      margin: 0
+      margin-top: 4
+      phantom: false
+      visible: false
+      !tooltip: tr('Secure mode')
+
     UICheckBox
       id: pvp
       image-source: /images/game/combatmodes/onPanel
@@ -247,6 +265,59 @@ PhantomMiniWindow
       @onClick: |
         g_game.stop()
         g_game.getLocalPlayer():stopAutoWalk()
+
+    // Classic text buttons for old client versions. inventory.lua shows them,
+    // moves Stop under the combat buttons and hides the icon panel below.
+    ClassicTextButton
+      id: classicOptions
+      !text: tr('Options')
+      anchors.left: stop.left
+      anchors.right: stop.right
+      anchors.top: stop.bottom
+      margin-top: 5
+      @onClick: modules.client_options.toggle()
+
+    ClassicTextButton
+      id: classicHelp
+      !text: tr('Help')
+      anchors.left: stop.left
+      anchors.right: stop.right
+      anchors.top: classicOptions.bottom
+      margin-top: 5
+
+    // The bottom row lines up with the three slot columns and the Stop column.
+    ClassicTextButton
+      id: classicSkills
+      !text: tr('Skills')
+      anchors.left: amulet.left
+      anchors.right: amulet.right
+      anchors.top: boots.bottom
+      margin-top: 5
+      @onClick: modules.game_skills.toggle()
+
+    ClassicTextButton
+      id: classicBattle
+      !text: tr('Battle')
+      anchors.left: helmet.left
+      anchors.right: helmet.right
+      anchors.top: classicSkills.top
+      @onClick: modules.game_battle.toggle()
+
+    ClassicTextButton
+      id: classicVip
+      !text: tr('VIP')
+      anchors.left: backpack.left
+      anchors.right: backpack.right
+      anchors.top: classicSkills.top
+      @onClick: modules.game_viplist.toggle()
+
+    ClassicTextButton
+      id: classicLogout
+      !text: tr('Logout')
+      anchors.left: stop.left
+      anchors.right: stop.right
+      anchors.top: classicSkills.top
+      @onClick: modules.game_interface.tryLogout()
 
     Panel
       id: icons
