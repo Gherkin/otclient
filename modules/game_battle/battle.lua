@@ -7,6 +7,15 @@ local hideButtons = {}
 local eventOnCheckCreature = nil
 local eventsConnected = false
 
+-- The filter buttons are not part of old clients. Below this client version the
+-- filter panel and its toggle button are hidden and the filters are not applied.
+-- The saved filter settings are kept for newer versions.
+local MIN_FILTER_CLIENT_VERSION = 800
+
+function isBattleFilterSupported()
+    return g_game.getClientVersion() >= MIN_FILTER_CLIENT_VERSION
+end
+
 -- Forward declarations
 local onBattleButtonHoverChange, onBattleButtonMouseRelease
 BattleListInstance = nil
@@ -70,7 +79,7 @@ function BattleListManager:saveInstancesState()
                 isMinimized = isMinimized,
                 windowPos = windowPos,
                 windowSize = windowSize,
-                isHidingFilters = instance:isHidingFilters(),
+                isHidingFilters = instance:isHidingFilters(true),
                 isLocked = isLocked
             }
             instance:saveFilters()
@@ -375,6 +384,7 @@ function BattleListManager:createWindowForInstance(instance)
     end
     
     if g_game.isOnline() then
+        instance:applyVersionLimit()
         instance:checkCreatures()
     end
 end
@@ -852,14 +862,19 @@ function BattleListInstance:toggleFilterPanel()
     end
 end
 
-function BattleListInstance:hideFilterPanel()
-    self.filterPanel.originalHeight = self.filterPanel:getHeight()
+-- skipSave: hide the panel without changing the saved setting.
+function BattleListInstance:hideFilterPanel(skipSave)
+    if self.filterPanel:getHeight() > 0 then
+        self.filterPanel.originalHeight = self.filterPanel:getHeight()
+    end
     self.filterPanel:setHeight(0)
     if self.toggleFilterButton then
         self.toggleFilterButton:getParent():setMarginTop(0)
         self.toggleFilterButton:setOn(false)
     end
-    self:setHidingFilters(true)
+    if not skipSave then
+        self:setHidingFilters(true)
+    end
     local HorizontalSeparator = self.window:recursiveGetChildById('HorizontalSeparator')
     if HorizontalSeparator then HorizontalSeparator:setVisible(false) end
     self.filterPanel:setVisible(false)
@@ -891,6 +906,9 @@ function BattleListInstance:hideFilterPanel()
 end
 
 function BattleListInstance:showFilterPanel()
+    if not isBattleFilterSupported() then
+        return
+    end
     if self.toggleFilterButton then
         self.toggleFilterButton:getParent():setMarginTop()
         self.toggleFilterButton:setOn(true)
@@ -938,12 +956,39 @@ function BattleListInstance:setHidingFilters(state)
     g_settings.mergeNode(self:getSettingsKey(), settings)
 end
 
-function BattleListInstance:isHidingFilters()
+-- savedOnly: return the saved setting, ignoring the client version limit.
+function BattleListInstance:isHidingFilters(savedOnly)
+    if not savedOnly and not isBattleFilterSupported() then
+        return true
+    end
     local settings = g_settings.getNode(self:getSettingsKey())
     if not settings then
         return false
     end
-    return settings['hidingFilters']
+    return settings['hidingFilters'] == true
+end
+
+-- Hides the filter panel and its toggle button on old client versions. On newer
+-- versions the panel follows the saved setting again.
+function BattleListInstance:applyVersionLimit()
+    if not self.filterPanel or not self.window then
+        return
+    end
+    local supported = isBattleFilterSupported()
+    if self.toggleFilterButton then
+        self.toggleFilterButton:setVisible(supported)
+    end
+    if not supported then
+        if self.filterPanel:isVisible() then
+            self:hideFilterPanel(true)
+        end
+    elseif self.filterPanel:isVisible() == self:isHidingFilters() then
+        if self:isHidingFilters() then
+            self:hideFilterPanel(true)
+        else
+            self:showFilterPanel()
+        end
+    end
 end
 
 function BattleListInstance:onOpen()
@@ -1058,7 +1103,8 @@ function BattleListInstance:doCreatureFitFilters(creature)
         return false
     end
     
-    for i, v in pairs(self.hideButtons or {}) do
+    local activeHideButtons = isBattleFilterSupported() and self.hideButtons or {}
+    for i, v in pairs(activeHideButtons) do
         if v:isChecked() then
             if (i == 'hidePlayers' and creature:isPlayer()) or 
                (i == 'hideNPCs' and creature:isNpc()) or
@@ -1709,6 +1755,10 @@ function onGameStart()
 
     -- Restore saved battle list instances
     BattleListManager:restoreInstancesState()
+
+    for _, instance in pairs(BattleListManager.instances) do
+        instance:applyVersionLimit()
+    end
 
     -- Set up periodic auto-save to prevent data loss
     BattleListManager:startPeriodicSave()

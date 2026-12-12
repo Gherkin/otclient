@@ -40,6 +40,40 @@ if not skillTypes then
     skillTypes = {}
 end
 
+-- The circles are not part of old clients. Below this client version they stay
+-- off, whatever the saved settings say. The settings are kept for newer versions.
+local MIN_CLIENT_VERSION = 870
+local forcedOff = false
+
+local function isSupported()
+    return g_game.getClientVersion() >= MIN_CLIENT_VERSION
+end
+
+local function applyVersionLimit()
+    if isSupported() then
+        if forcedOff then
+            forcedOff = false
+            setHealthCircle(not g_settings.getBoolean('healthcircle_hpcircle'))
+            setManaCircle(not g_settings.getBoolean('healthcircle_mpcircle'))
+            setExpCircle(g_settings.getBoolean('healthcircle_expcircle'))
+            setSkillCircle(g_settings.getBoolean('healthcircle_skillcircle'))
+        end
+        return
+    end
+
+    forcedOff = true
+    isHealthCircle = false
+    isManaCircle = false
+    isExpCircle = false
+    isSkillCircle = false
+    local widgets = {healthCircle, healthCircleFront, manaCircle, manaCircleFront, manaShieldCircle,
+                     manaShieldCircleFront, expCircle, expCircleFront, skillCircle, skillCircleFront}
+    for _, widget in ipairs(widgets) do
+        widget:setVisible(false)
+    end
+    setMonkWidgetsVisible(false)
+end
+
 distanceFromCenter = g_settings.getNumber('healthcircle_distfromcenter')
 opacityCircle = g_settings.getNumber('healthcircle_opacity', 0.35)
 
@@ -100,6 +134,9 @@ function init()
     connect(g_game, {
         onGameStart = setPlayerValues
     })
+    connect(g_game, {
+        onGameStart = applyVersionLimit
+    })
     if StatusIconBar and StatusIconBar.init then
         StatusIconBar.init()
     end
@@ -142,6 +179,9 @@ function terminate()
 
     disconnect(g_game, {
         onGameStart = setPlayerValues
+    })
+    disconnect(g_game, {
+        onGameStart = applyVersionLimit
     })
     statsBarMenuLoaded = false
 end
@@ -583,6 +623,10 @@ end
 
 function setHealthCircle(value)
     value = toboolean(value)
+    if forcedOff then
+        g_settings.set('healthcircle_hpcircle', not value)
+        return
+    end
     isHealthCircle = value
     if value then
         -- @ MONK
@@ -616,6 +660,10 @@ end
 
 function setManaCircle(value)
     value = toboolean(value)
+    if forcedOff then
+        g_settings.set('healthcircle_mpcircle', not value)
+        return
+    end
     isManaCircle = value
     if value then
         manaCircle:setVisible(true)
@@ -631,6 +679,10 @@ end
 
 function setExpCircle(value)
     value = toboolean(value)
+    if forcedOff then
+        g_settings.set('healthcircle_expcircle', value)
+        return
+    end
     isExpCircle = value
 
     if value then
@@ -647,6 +699,10 @@ end
 
 function setSkillCircle(value)
     value = toboolean(value)
+    if forcedOff then
+        g_settings.set('healthcircle_skillcircle', value)
+        return
+    end
     isSkillCircle = value
 
     if value then

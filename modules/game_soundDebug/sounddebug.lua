@@ -481,12 +481,22 @@ local function onVisibilityChange(visible)
   syncOverlayVisibility()
 end
 
+-- The button is hidden when the client version is lower than this.
+local MIN_CLIENT_VERSION = 870
+
+local function updateButtonVisibility()
+  if soundDebugButton then
+    soundDebugButton:setVisible(g_game.getClientVersion() >= MIN_CLIENT_VERSION)
+  end
+end
+
 function init()
   g_ui.importStyle('sounddebug.otui')
 
   soundDebugButton = modules.client_topmenu.addTopRightToggleButton('soundDebugButton', tr('Sound Debug'),
     '/images/topbuttons/audio', toggle)
   soundDebugButton:setOn(false)
+  updateButtonVisibility()
 
   Keybind.new('Debug', 'Toggle Sound Debug', 'Ctrl+Alt+S', '')
   Keybind.bind('Debug', 'Toggle Sound Debug', {
@@ -500,6 +510,9 @@ function init()
     onGameEnd = clearVisuals,
     onGameStart = syncOverlayVisibility
   })
+  connect(g_game, {
+    onGameStart = updateButtonVisibility
+  })
 
   updateEvent = scheduleEvent(update, 80)
 end
@@ -508,6 +521,9 @@ function terminate()
   disconnect(g_game, {
     onGameEnd = clearVisuals,
     onGameStart = syncOverlayVisibility
+  })
+  disconnect(g_game, {
+    onGameStart = updateButtonVisibility
   })
 
   Keybind.delete('Debug', 'Toggle Sound Debug')
