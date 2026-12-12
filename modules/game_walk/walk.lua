@@ -7,6 +7,9 @@ local nextWalkDir = nil
 -- Such a step only runs while a walk key is still held, so releasing the
 -- key mid-step does not walk one more tile.
 local nextWalkFromRepeat = false
+-- True while a fresh press is waiting for the current step to end. A later
+-- auto-repeat must not turn it into a repeat step that a key release drops.
+local freshWalkPending = false
 local lastCancelWalkTime = 0
 
 
@@ -75,9 +78,22 @@ local function canChangeFloor(pos, deltaZ)
     return fromTile and fromTile:hasElevation(3) and toTile:isWalkable()
 end
 
---- Returns true while at least one walk key is held down.
+--- Returns true while at least one walk key is physically held down.
+-- smartWalkDirs is not used: focus changes clear it, and a key pressed
+-- together with a modifier never adds to it.
 local function isWalkKeyHeld()
-    return #smartWalkDirs > 0
+    for _, keyDir in ipairs(keys) do
+        if g_keyboard.isKeyPressed(keyDir[1]) then
+            return true
+        end
+    end
+    return false
+end
+
+--- Returns true when a repeat step should be dropped: no walk key is held
+-- and no fresh press is waiting.
+local function shouldDropRepeat(repeated)
+    return repeated and not freshWalkPending and not isWalkKeyHeld()
 end
 
 --- Makes the player walk in the given direction.
@@ -90,6 +106,7 @@ local function walk(dir, repeated)
 
     if player:isWalkLocked() then
         nextWalkDir = nil
+        freshWalkPending = false
         return
     end
 
@@ -110,11 +127,15 @@ local function walk(dir, repeated)
     if not player:canWalk() then
         nextWalkDir = dir
         nextWalkFromRepeat = repeated == true
+        if not repeated then
+            freshWalkPending = true
+        end
         return
     end
 
     nextWalkDir = nil
     nextWalkFromRepeat = false
+    freshWalkPending = false
 
     if g_game.getFeature(GameAllowPreWalk) then
         local toPos = Position.translatedToDirection(player:getPosition(), dir)
@@ -142,7 +163,7 @@ local function addWalkEvent(dir, delay, repeated)
     end
 
     local action = function()
-        if repeated and not isWalkKeyHeld() then
+        if shouldDropRepeat(repeated) then
             return
         end
         if g_keyboard.getModifiers() == KeyboardNoModifier then
@@ -246,7 +267,7 @@ end
 --- Handles the end of a walking event.
 local function onWalkFinish(player)
     if nextWalkDir then
-        if nextWalkFromRepeat and not isWalkKeyHeld() then
+        if shouldDropRepeat(nextWalkFromRepeat) then
             -- The key was released during the step: drop the repeat step.
             nextWalkDir = nil
             nextWalkFromRepeat = false
