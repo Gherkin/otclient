@@ -35,6 +35,12 @@ controller:registerEvents(g_game, {
             g_game.enableFeature(GameClientPing)
         end
 
+        -- Some 7.72 servers send the stackpos byte in 0x6A (add tile thing).
+        -- Without this the client reads it as part of the thing id and desyncs.
+        if version == 772 then
+            g_game.enableFeature(GameTileAddThingWithStackpos)
+        end
+
         if version >= 780 then
             g_game.enableFeature(GamePlayerAddons)
             g_game.enableFeature(GamePlayerStamina)
