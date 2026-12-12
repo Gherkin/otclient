@@ -79,7 +79,7 @@ function updateSidePanelButtons()
         return
     end
 
-    local supported = areExtraSidePanelsSupported()
+    local supported = areExtraSidePanelsSupported() or isSidePanelLayoutManaged()
     leftIncreaseSidePanels:setVisible(supported)
     leftDecreaseSidePanels:setVisible(supported)
     rightIncreaseSidePanels:setVisible(supported)
