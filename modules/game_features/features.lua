@@ -28,6 +28,13 @@ controller:registerEvents(g_game, {
             g_game.enableFeature(GameLoginPacketEncryption)
         end
 
+        -- The 7.72 server sends 0x1d as a ping request and expects 0x1e back.
+        -- Without this the client reads 0x1d as a ping reply and logs
+        -- "Got an invalid ping from server" every 5 s.
+        if version == 772 then
+            g_game.enableFeature(GameClientPing)
+        end
+
         if version >= 780 then
             g_game.enableFeature(GamePlayerAddons)
             g_game.enableFeature(GamePlayerStamina)
