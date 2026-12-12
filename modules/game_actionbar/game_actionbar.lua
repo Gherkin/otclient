@@ -410,7 +410,6 @@ function ActionBarController:onGameStart()
     
     -- Ensure fresh cache
     if clearHotkeyCache then clearHotkeyCache() end
-    updateActionBarEventSubscriptions()
     dragItem = nil
     dragButton = nil
     cachedItemWidget = {}
@@ -420,6 +419,11 @@ function ActionBarController:onGameStart()
     spellGroupCooldownCache = {}
     for i = 1, #actionBars do
         setupActionBar(i)
+    end
+    -- After setupActionBar(): an old-version session may have left the bars hidden.
+    updateActionBarEventSubscriptions()
+    if resizeLockButtons then
+        resizeLockButtons()
     end
     ActionBarController:scheduleEvent(function()
         onMultiUseCooldown()

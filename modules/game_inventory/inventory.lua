@@ -235,6 +235,7 @@ local DEFAULT_PANEL_HEIGHT = 162
 local CLASSIC_COMBAT_MARGIN_TOP = 15 -- moves the combat buttons from helmet level to amulet level
 local CLASSIC_STOP_HEIGHT = 16
 local DEFAULT_STOP_HEIGHT = 13
+local CONDITION_ICON_SIZE = 10 -- ConditionWidget in inventory.otui
 local CLASSIC_BUTTONS = {'classicOptions', 'classicHelp', 'classicSkills', 'classicBattle', 'classicVip',
                          'classicLogout'}
 
@@ -270,6 +271,12 @@ local function applyClassicLayout()
         icons:addAnchor(AnchorTop, 'ring', AnchorBottom)
         icons:addAnchor(AnchorBottom, 'boots', AnchorBottom)
         icons:setMarginTop(3)
+        -- The box is one slot wide: wrap the icons into rows.
+        local grid = UIGridLayout.create(icons)
+        grid:setCellSize({width = CONDITION_ICON_SIZE, height = CONDITION_ICON_SIZE})
+        grid:setCellSpacing(1)
+        grid:setFlow(true)
+        icons:setLayout(grid)
     else
         -- The layout from inventory.otui.
         stop:addAnchor(AnchorBottom, 'parent', AnchorBottom)
@@ -280,6 +287,7 @@ local function applyClassicLayout()
         icons:addAnchor(AnchorTop, 'stop', AnchorTop)
         icons:addAnchor(AnchorBottom, 'parent', AnchorBottom)
         icons:setMarginTop(0)
+        icons:setLayout(UIHorizontalLayout.create(icons))
     end
 
     if not inventoryShrink then

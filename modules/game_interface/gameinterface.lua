@@ -67,6 +67,12 @@ local function isExtraSidePanel(panel)
     return panel == gameLeftPanel or panel == gameLeftExtraPanel or panel == gameRightExtraPanel
 end
 
+-- Mobile and extended view manage the side panels themselves, so the version
+-- limit does not apply there.
+local function isSidePanelLayoutManaged()
+    return g_platform.isMobile() or g_gameConfig.isExtendedViewUI()
+end
+
 function updateSidePanelButtons()
     if not (leftIncreaseSidePanels and leftDecreaseSidePanels and
         rightIncreaseSidePanels and rightDecreaseSidePanels) then
@@ -99,7 +105,8 @@ function setSidePanelVisible(panel, visible)
         return
     end
 
-    if visible and isExtraSidePanel(panel) and not areExtraSidePanelsSupported() then
+    if visible and isExtraSidePanel(panel) and not areExtraSidePanelsSupported() and
+        not isSidePanelLayoutManaged() then
         visible = false
     end
 
@@ -329,8 +336,8 @@ function terminate()
 end
 
 local function applySidePanelVersionLimit()
-    if g_platform.isMobile() or g_gameConfig.isExtendedViewUI() then
-        return -- these layouts manage the side panels themselves
+    if isSidePanelLayoutManaged() then
+        return
     end
     -- setSidePanelVisible() keeps the extra panels hidden on old versions, and
     -- shows them again from the saved options on newer versions.

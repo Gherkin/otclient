@@ -906,6 +906,9 @@ function BattleListInstance:hideFilterPanel(skipSave)
 end
 
 function BattleListInstance:showFilterPanel()
+    if not isBattleFilterSupported() then
+        return
+    end
     if self.toggleFilterButton then
         self.toggleFilterButton:getParent():setMarginTop()
         self.toggleFilterButton:setOn(true)
@@ -962,7 +965,7 @@ function BattleListInstance:isHidingFilters(savedOnly)
     if not settings then
         return false
     end
-    return settings['hidingFilters']
+    return settings['hidingFilters'] == true
 end
 
 -- Hides the filter panel and its toggle button on old client versions. On newer
