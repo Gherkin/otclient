@@ -225,11 +225,11 @@ local function refreshInventory_panel()
     end
 end
 
--- Below this client version the inventory uses the classic layout: text
+-- Versions without PvP modes (below 1000) use the classic layout: text
 -- buttons (Options, Help, Skills, Battle, VIP, Logout) instead of the icon
 -- panel, the combat buttons level with the amulet, Stop/Options/Help under
 -- them, and the condition icons in the box where Soul is shown otherwise.
-local CLASSIC_LAYOUT_MAX_CLIENT_VERSION = 1100
+-- With PvP modes the PvP widgets take the column Stop/Options/Help would use.
 local CLASSIC_PANEL_HEIGHT = 175
 local DEFAULT_PANEL_HEIGHT = 162
 local CLASSIC_COMBAT_MARGIN_TOP = 15 -- moves the combat buttons from helmet level to amulet level
@@ -240,7 +240,7 @@ local CLASSIC_BUTTONS = {'classicOptions', 'classicHelp', 'classicSkills', 'clas
                          'classicLogout'}
 
 function isClassicLayout()
-    return g_game.getClientVersion() < CLASSIC_LAYOUT_MAX_CLIENT_VERSION
+    return not g_game.getFeature(GamePVPMode)
 end
 
 local function applyClassicLayout()

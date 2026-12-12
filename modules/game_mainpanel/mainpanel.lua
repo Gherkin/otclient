@@ -233,12 +233,10 @@ function optionsController:onTerminate()
     end
 end
 
--- Below this client version the whole icon panel is hidden. The inventory panel
--- shows classic text buttons instead (see game_inventory).
-local CLASSIC_LAYOUT_MAX_CLIENT_VERSION = 1100
-
+-- With the classic inventory layout the whole icon panel is hidden. The
+-- inventory panel shows classic text buttons instead (see game_inventory).
 local function isClassicLayout()
-    return g_game.getClientVersion() < CLASSIC_LAYOUT_MAX_CLIENT_VERSION
+    return modules.game_inventory.isClassicLayout()
 end
 
 function optionsController:onGameStart()
