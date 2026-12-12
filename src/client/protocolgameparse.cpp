@@ -4095,7 +4095,7 @@ CreaturePtr ProtocolGame::getCreature(const InputMessagePtr& msg, int type) cons
             const uint32_t creatureId = msg->getU32();
             creature = g_map.getCreatureById(creatureId);
             if (!creature) {
-                g_logger.traceError("ProtocolGame::getCreature: server said that a creature is known, but it's not");
+                g_logger.traceError("ProtocolGame::getCreature: server said that a creature is known, but it's not, id={}", creatureId);
             }
         } else {
             const uint32_t removeId = msg->getU32();
