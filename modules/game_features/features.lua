@@ -28,6 +28,13 @@ controller:registerEvents(g_game, {
             g_game.enableFeature(GameLoginPacketEncryption)
         end
 
+        -- The 7.72 server sends 0x1d as a ping request and expects 0x1e back.
+        -- Without this the client reads 0x1d as a ping reply and logs
+        -- "Got an invalid ping from server" every 5 s.
+        if version == 772 then
+            g_game.enableFeature(GameClientPing)
+        end
+
         -- Some 7.72 servers send the stackpos byte in 0x6A (add tile thing).
         -- Without this the client reads it as part of the thing id and desyncs.
         if version == 772 then

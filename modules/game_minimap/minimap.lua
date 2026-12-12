@@ -103,7 +103,23 @@ function mapController:onInit()
     self.ui.minimapBorder.minimap:getChildById('resetButton'):hide()
 end
 
+-- Below this client version the minimap uses the classic controls: floor arrows
+-- and a Centre button instead of the floor indicator and the full map button.
+local CLASSIC_LAYOUT_MAX_CLIENT_VERSION = 1100
+
+local function applyClassicLayout()
+    local ui = mapController.ui
+    local classic = g_game.getClientVersion() < CLASSIC_LAYOUT_MAX_CLIENT_VERSION
+    ui.layersPanel:setVisible(not classic)
+    ui.fullMap:setVisible(not classic)
+    ui.classicFloorUp:setVisible(classic)
+    ui.classicFloorDown:setVisible(classic)
+    ui.classicCentre:setVisible(classic)
+end
+
 function mapController:onGameStart()
+    applyClassicLayout()
+
     mapController:registerEvents(g_game, {
         onChangeWorldTime = onChangeWorldTime
     })

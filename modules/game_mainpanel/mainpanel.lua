@@ -29,6 +29,39 @@ local PANEL_CONSTANTS = {
 
 local optionsShrink = false
 
+-- Buttons for features that old clients did not have. They are hidden when the
+-- client version is lower than the number given here.
+local BUTTON_MIN_CLIENT_VERSION = {
+    ['Store shop'] = 870,
+    questLogButton = 870,
+    analyzerButton = 870,
+}
+
+local function isButtonSupported(id)
+    local minVersion = BUTTON_MIN_CLIENT_VERSION[id]
+    return not minVersion or g_game.getClientVersion() >= minVersion
+end
+
+local function findButton(id)
+    local button = optionsController.ui:recursiveGetChildById(id)
+    if not button and modules.client_topmenu then
+        -- In extended view the buttons are moved to the top menu.
+        button = modules.client_topmenu.getRightGameButtonsPanel():getChildById(id)
+    end
+    return button
+end
+
+local function applyButtonVersionLimits()
+    for id in pairs(BUTTON_MIN_CLIENT_VERSION) do
+        local button = findButton(id)
+        if button then
+            local config = buttonConfigs[id]
+            local wanted = not config or config.visible ~= false
+            button:setVisible(wanted and isButtonSupported(id))
+        end
+    end
+end
+
 local function calculatePanelHeight(panel, max_icons_per_row)
     local icon_count = 0
     for _, icon in ipairs(panel:getChildren()) do
@@ -200,7 +233,14 @@ function optionsController:onTerminate()
     end
 end
 
+-- With the classic inventory layout the whole icon panel is hidden. The
+-- inventory panel shows classic text buttons instead (see game_inventory).
+local function isClassicLayout()
+    return modules.game_inventory.isClassicLayout()
+end
+
 function optionsController:onGameStart()
+    optionsController.ui:setVisible(not isClassicLayout())
     optionsShrink = g_settings.getBoolean('mainpanel_shrink_options')
     refreshOptionsSizes()
     modules.game_interface.setupOptionsMainButton()
@@ -211,6 +251,8 @@ function optionsController:onGameStart()
         return (a.index or 1000) < (b.index or 1000)
     end)
     getOptionsPanel:reorderChildren(children)
+    applyButtonVersionLimits()
+    reloadMainPanelSizes()
     optionsController:scheduleEvent(function()
         if optionPanel then
             local config = loadButtonConfig()
@@ -221,7 +263,7 @@ function optionsController:onGameStart()
                 for _, button in ipairs(optionsPanel:getChildren()) do
                     local id = button:getId()
                     if id and buttonConfigs[id] then
-                        button:setVisible(buttonConfigs[id].visible)
+                        button:setVisible(buttonConfigs[id].visible and isButtonSupported(id))
                     end
                 end
                 reorderButtons()
@@ -295,7 +337,8 @@ function toggleExtendedViewButtons(extended)
                 end
             end
         end
-        optionsController.ui:show()
+        -- Stays hidden in the classic layout; see optionsController:onGameStart().
+        optionsController.ui:setVisible(not isClassicLayout())
         optionsController.ui:setHeight(28)
         local mainRightPanel = modules.game_interface.getMainRightPanel()
         if mainRightPanel:hasChild(optionsController.ui) then
@@ -359,7 +402,8 @@ local function updateList(listWidget, isVisibleList)
     end
     local displayButtons = {}
     for id, config in pairs(buttonConfigs) do
-        if (config.visible == true) == isVisibleList then
+        -- Buttons not supported by this client version are left out of both lists.
+        if isButtonSupported(id) and (config.visible == true) == isVisibleList then
             table.insert(displayButtons, {
                 id = id,
                 config = config
@@ -557,7 +601,7 @@ function reset()
         for _, button in ipairs(optionsPanel:getChildren()) do
             local id = button:getId()
             if id then
-                button:setVisible(true)
+                button:setVisible(isButtonSupported(id))
                 buttonConfigs[id] = {
                     visible = true,
                     tooltip = button:getTooltip() or id
@@ -582,16 +626,19 @@ function initControlButtons()
         if id then
             currentButtons[id] = true
             if not buttonConfigs[id] then
+                -- A button hidden only by the version limit still counts as wanted,
+                -- so it comes back when the client connects with a newer version.
+                local visible = button:isVisible() or not isButtonSupported(id)
                 buttonConfigs[id] = {
-                    visible = button:isVisible(),
+                    visible = visible,
                     tooltip = button:getTooltip() or id
                 }
 
-                if button:isVisible() and not table.find(buttonOrder, id) then
+                if visible and not table.find(buttonOrder, id) then
                     table.insert(buttonOrder, id)
                 end
             else
-                button:setVisible(buttonConfigs[id].visible)
+                button:setVisible(buttonConfigs[id].visible and isButtonSupported(id))
             end
         end
     end
