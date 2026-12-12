@@ -3957,6 +3957,12 @@ int ProtocolGame::setTileDescription(const InputMessagePtr& msg, const Position 
         }
 
         const auto& thing = getThing(msg);
+        if (!thing) {
+            // getCreature already logged why (unknown creature id / invalid type).
+            // The bytes of this thing were consumed, so keep parsing the tile.
+            continue;
+        }
+
         if (thing->isLocalPlayer()) {
             thing->static_self_cast<LocalPlayer>()->resetPreWalk();
         }
@@ -4175,7 +4181,7 @@ CreaturePtr ProtocolGame::getCreature(const InputMessagePtr& msg, int type) cons
         const uint16_t speed = msg->getU16();
 
         if (g_game.getClientVersion() >= 1281) {
-            addCreatureIcon(msg, creature->getId());
+            addCreatureIcon(msg, creature ? creature->getId() : 0);
         }
 
         const uint8_t skull = msg->getU8();
@@ -4204,7 +4210,9 @@ CreaturePtr ProtocolGame::getCreature(const InputMessagePtr& msg, int type) cons
                 }
             } else if (creatureType == Proto::CreatureTypePlayer) {
                 uint8_t vocationId = msg->getU8();
-                creature->setVocation(vocationId);
+                if (creature) {
+                    creature->setVocation(vocationId);
+                }
             }
         }
 
