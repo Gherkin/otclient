@@ -52,18 +52,19 @@ jobs:
         run: |
           hash=$(shasum -a 256 vcpkg.json | awk '{print toupper($1)}')
           echo "hash=$hash" >> $GITHUB_OUTPUT
+          echo "image=${ImageVersion:-unknown}" >> $GITHUB_OUTPUT
+          mkdir -p "${GITHUB_WORKSPACE}/vcpkg-archives"
 
+      # The runner image is part of the key because a new compiler makes vcpkg
+      # rebuild the libraries, and an exact key match is never saved again.
       - name: Cache vcpkg binary artifacts
         uses: actions/cache@v4
         with:
-          path: |
-            ~/.cache/vcpkg/archives
-            ${{ github.workspace }}/vcpkg/downloads
-            ${{ github.workspace }}/vcpkg/installed
-            ${{ github.workspace }}/vcpkg/buildtrees
-          key: vcpkg-${{ matrix.os }}-${{ matrix.triplet }}-${{ matrix.buildtype }}-${{ steps.hash.outputs.hash }}
+          path: ${{ github.workspace }}/vcpkg-archives
+          key: vcpkg-archives-${{ matrix.os }}-${{ matrix.triplet }}-${{ steps.hash.outputs.hash }}-${{ steps.hash.outputs.image }}
           restore-keys: |
-            vcpkg-${{ matrix.os }}-${{ matrix.triplet }}-${{ matrix.buildtype }}-
+            vcpkg-archives-${{ matrix.os }}-${{ matrix.triplet }}-${{ steps.hash.outputs.hash }}-
+            vcpkg-archives-${{ matrix.os }}-${{ matrix.triplet }}-
 
       - name: Setup Python
         id: python
@@ -109,6 +110,7 @@ jobs:
           BUILD_DIR: build-${{ matrix.buildtype }}
           CMAKE_BUILD_TYPE: ${{ matrix.cmake_build_type }}
           VCPKG_TARGET_TRIPLET: ${{ matrix.triplet }}
+          VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg-archives,readwrite"
         run: |
           cmake -G Ninja -S . -B "${BUILD_DIR}" \
             -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}" \

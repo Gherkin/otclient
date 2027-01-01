@@ -3,6 +3,12 @@
 #   docker create --name otclient-web-tmp otclient-web:latest
 #   docker cp otclient-web-tmp:/otclient-web ./build-emscripten-web
 #   docker rm otclient-web-tmp
+
+# Libraries built by an earlier run. Empty by default; Dockerfile.browser.sh
+# replaces it with a folder from the host when VCPKG_ARCHIVES_DIR is set.
+FROM scratch AS vcpkg-archives
+WORKDIR /
+
 FROM ubuntu:24.04 AS builder
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update -y
@@ -54,7 +60,10 @@ COPY . /workspace
 ARG BUILD_TYPE=Release
 ENV BUILD_DIR=/workspace/build-emscripten
 RUN mkdir -p ${BUILD_DIR}
-# Force complete rebuild by clearing all vcpkg and emscripten caches
+COPY --from=vcpkg-archives / /vcpkg-archives/
+ENV VCPKG_BINARY_SOURCES="clear;files,/vcpkg-archives,readwrite"
+# Clear the vcpkg build folders and the emscripten cache. Libraries still come
+# from /vcpkg-archives when vcpkg finds an exact match there.
 RUN source /opt/emsdk/emsdk_env.sh \
  && rm -rf ${VCPKG_ROOT}/buildtrees ${VCPKG_ROOT}/packages ${BUILD_DIR}/vcpkg_installed \
  && rm -rf /opt/emsdk/upstream/emscripten/cache \
@@ -78,6 +87,10 @@ RUN source /opt/emsdk/emsdk_env.sh \
     -DCMAKE_CXX_FLAGS_DEBUG="-O0 -g -fno-lto" \
     -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF \
  && cmake --build ${BUILD_DIR} --target otclient -j"$(nproc)"
+
+# Used by Dockerfile.browser.sh to copy the built libraries back to the host.
+FROM scratch AS vcpkg-archives-out
+COPY --from=builder /vcpkg-archives/ /
 
 # NOSONAR: minimal BusyBox stage used only to package static artifacts, root default is acceptable
 FROM busybox:latest AS web-artifacts

@@ -68,7 +68,8 @@ on:
       - ".github/workflows/**"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # The event name keeps a push from cancelling a full build started by hand.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -79,10 +80,6 @@ jobs:
       contents: read
     outputs:
       compile: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group') && 'true' || steps.filter.outputs.compile }}
-      macos: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group') && 'true' || steps.filter.outputs.macos }}
-      android: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group') && 'true' || steps.filter.outputs.android }}
-      docker: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group') && 'true' || steps.filter.outputs.docker }}
-      browser: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group') && 'true' || steps.filter.outputs.browser }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -109,61 +106,8 @@ jobs:
               - ".reviewdog.yml"
               - ".github/workflows/ci.yml"
               - ".github/workflows/reusable-build-linux.yml"
-              - ".github/workflows/reusable-build-windows.yml"
               - ".github/workflows/reusable-checks.yml"
               - ".github/workflows/reusable-tests-lua.yml"
-              - ".github/workflows/update_vcpkg_baseline.yml"
-            macos:
-              - "src/**"
-              - "cmake/**"
-              - "vcpkg.json"
-              - "vcpkg-configuration.json"
-              - "overlay-ports/**"
-              - "CMakeLists.txt"
-              - "CMakePresets.json"
-              - ".github/workflows/ci.yml"
-              - ".github/workflows/reusable-build-macos.yml"
-              - ".github/workflows/update_vcpkg_baseline.yml"
-            android:
-              - "src/**"
-              - "android/**"
-              - "cmake/**"
-              - "CMakeLists.txt"
-              - "vcpkg.json"
-              - "vcpkg-configuration.json"
-              - "overlay-ports/**"
-              - "build_luajit_android.sh"
-              - "setup_android_deps.sh"
-              - ".github/workflows/ci.yml"
-              - ".github/workflows/reusable-build-android-apk.yml"
-              - ".github/workflows/update_vcpkg_baseline.yml"
-            docker:
-              - "Dockerfile"
-              - ".dockerignore"
-              - "src/**"
-              - "cmake/**"
-              - "vcpkg.json"
-              - "vcpkg-configuration.json"
-              - "overlay-ports/**"
-              - "CMakeLists.txt"
-              - "CMakePresets.json"
-              - ".yamllint.yaml"
-              - ".github/workflows/ci.yml"
-              - ".github/workflows/reusable-build-docker.yml"
-              - ".github/workflows/update_vcpkg_baseline.yml"
-            browser:
-              - "Dockerfile.browser"
-              - "Dockerfile.browser.sh"
-              - "browser/**"
-              - "src/**"
-              - "cmake/**"
-              - "vcpkg.json"
-              - "vcpkg-configuration.json"
-              - "overlay-ports/**"
-              - "CMakeLists.txt"
-              - ".yamllint.yaml"
-              - ".github/workflows/ci.yml"
-              - ".github/workflows/reusable-build-browser.yml"
               - ".github/workflows/update_vcpkg_baseline.yml"
 
   checks:
@@ -194,10 +138,12 @@ jobs:
     uses: ./.github/workflows/reusable-build-linux.yml
     secrets: inherit
 
+  # Pushes and pull requests only build Linux. Start this workflow by hand
+  # (workflow_dispatch) to build the other platforms too.
   build-windows:
     name: Build - Windows
-    needs: [changes, checks, tests-lua]
-    if: needs.changes.outputs.compile == 'true' && needs.checks.result == 'success' && needs.tests-lua.result == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    needs: [checks, tests-lua]
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group') && needs.checks.result == 'success' && needs.tests-lua.result == 'success'
     permissions:
       contents: read
       packages: write
@@ -206,8 +152,8 @@ jobs:
 
   build-macos:
     name: Build - macOS
-    needs: [changes, checks, tests-lua]
-    if: needs.changes.outputs.macos == 'true' && needs.checks.result == 'success' && needs.tests-lua.result == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    needs: [checks, tests-lua]
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group') && needs.checks.result == 'success' && needs.tests-lua.result == 'success'
     permissions:
       contents: read
       pull-requests: read
@@ -216,8 +162,8 @@ jobs:
 
   build-android-apk:
     name: Build - Android APK
-    needs: [changes, checks, tests-lua]
-    if: needs.changes.outputs.android == 'true' && needs.checks.result == 'success' && needs.tests-lua.result == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    needs: [checks, tests-lua]
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group') && needs.checks.result == 'success' && needs.tests-lua.result == 'success'
     permissions:
       contents: read
       pull-requests: read
@@ -226,8 +172,8 @@ jobs:
 
   build-docker:
     name: Build - Docker
-    needs: [changes, checks, tests-lua]
-    if: needs.changes.outputs.docker == 'true' && needs.checks.result == 'success' && needs.tests-lua.result == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    needs: [checks, tests-lua]
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group') && needs.checks.result == 'success' && needs.tests-lua.result == 'success'
     permissions:
       contents: read
       packages: write
@@ -239,8 +185,8 @@ jobs:
 
   build-browser:
     name: Build - Browser
-    needs: [changes, checks, tests-lua]
-    if: needs.changes.outputs.browser == 'true' && needs.checks.result == 'success' && needs.tests-lua.result == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    needs: [checks, tests-lua]
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group') && needs.checks.result == 'success' && needs.tests-lua.result == 'success'
     permissions:
       contents: read
     uses: ./.github/workflows/reusable-build-browser.yml

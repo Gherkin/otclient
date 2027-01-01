@@ -13,9 +13,21 @@ jobs:
     env:
       BUILD_LOG: docker-browser-build.log
       OUTPUT_DIR: build-emscripten-web
+      VCPKG_ARCHIVES_DIR: ${{ github.workspace }}/build-vcpkg-archives
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+
+      # The run id is part of the key so that every run saves its libraries. The
+      # compilers come from inside the image, so no key can tell when they change.
+      - name: Cache vcpkg binary artifacts
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.VCPKG_ARCHIVES_DIR }}
+          key: vcpkg-archives-browser-${{ hashFiles('vcpkg.json', 'Dockerfile.browser', 'browser/triplets/**', 'browser/overlay-ports/**') }}-${{ github.run_id }}
+          restore-keys: |
+            vcpkg-archives-browser-${{ hashFiles('vcpkg.json', 'Dockerfile.browser', 'browser/triplets/**', 'browser/overlay-ports/**') }}-
+            vcpkg-archives-browser-
 
       - name: Build browser bundle with Docker
         run: bash Dockerfile.browser.sh
