@@ -190,7 +190,7 @@ jobs:
     if: needs.changes.outputs.compile == 'true' && needs.checks.result == 'success' && needs.tests-lua.result == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     permissions:
       contents: read
-      packages: read
+      packages: write
     uses: ./.github/workflows/reusable-build-linux.yml
     secrets: inherit
 
@@ -200,7 +200,7 @@ jobs:
     if: needs.changes.outputs.compile == 'true' && needs.checks.result == 'success' && needs.tests-lua.result == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     permissions:
       contents: read
-      packages: read
+      packages: write
     uses: ./.github/workflows/reusable-build-windows.yml
     secrets: inherit
 
