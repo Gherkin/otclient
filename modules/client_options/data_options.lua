@@ -519,7 +519,8 @@ return {
         end
     },
     showLeftPanel                     = {
-        value = true,
+        -- Mobile has no checkbox for this panel, so it stays on there.
+        value = g_platform.isMobile(),
         action = function(value, options, controller, panels, extraWidgets)
             if not modules.game_interface then
                 return

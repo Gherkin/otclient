@@ -71,6 +71,17 @@ UIWidget
     anchors.top: prev.bottom
     margin-top: 7
     height: 22
+
+    OptionCheckBox
+      id: showLeftExtraPanel
+      !text: tr('Show an extra left panel')
+
+  SmallReversedQtPanel
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.top: prev.bottom
+    margin-top: 7
+    height: 22
   
     OptionCheckBox
       id: showRightExtraPanel

@@ -51,21 +51,10 @@ local isExtendedViewActive = false
 -- Default width of the side panels declared on 'GameSidePanel' (gameinterface.otui).
 local SIDE_PANEL_WIDTH = 176
 
--- Exposed as a module function so modules.client_options can keep the top bar
--- arrows in sync with the side panel options, both when they are applied from
--- the saved settings and when they are toggled.
--- Old clients only have the main right panel. Below this client version the
--- left panels and the extra right panel stay hidden, whatever the saved settings
--- say, and the arrows that open them are hidden too.
-local EXTRA_SIDE_PANELS_MIN_CLIENT_VERSION = 1100
-
-function areExtraSidePanelsSupported()
-    return g_game.getClientVersion() >= EXTRA_SIDE_PANELS_MIN_CLIENT_VERSION
-end
-
-local function isExtraSidePanel(panel)
-    return panel == gameLeftPanel or panel == gameLeftExtraPanel or panel == gameRightExtraPanel
-end
+-- Old clients did not have the arrows that open and close the extra side panels.
+-- Below this client version the arrows are hidden. The panels still work there:
+-- they are turned on and off with the checkboxes in Options > Interface.
+local SIDE_PANEL_ARROWS_MIN_CLIENT_VERSION = 1100
 
 -- Mobile and extended view manage the side panels themselves, so the version
 -- limit does not apply there.
@@ -73,17 +62,21 @@ local function isSidePanelLayoutManaged()
     return g_platform.isMobile() or g_gameConfig.isExtendedViewUI()
 end
 
+-- Exposed as a module function so modules.client_options can keep the top bar
+-- arrows in sync with the side panel options, both when they are applied from
+-- the saved settings and when they are toggled.
 function updateSidePanelButtons()
     if not (leftIncreaseSidePanels and leftDecreaseSidePanels and
         rightIncreaseSidePanels and rightDecreaseSidePanels) then
         return
     end
 
-    local supported = areExtraSidePanelsSupported() or isSidePanelLayoutManaged()
-    leftIncreaseSidePanels:setVisible(supported)
-    leftDecreaseSidePanels:setVisible(supported)
-    rightIncreaseSidePanels:setVisible(supported)
-    rightDecreaseSidePanels:setVisible(supported)
+    local showArrows = g_game.getClientVersion() >= SIDE_PANEL_ARROWS_MIN_CLIENT_VERSION or
+        isSidePanelLayoutManaged()
+    leftIncreaseSidePanels:setVisible(showArrows)
+    leftDecreaseSidePanels:setVisible(showArrows)
+    rightIncreaseSidePanels:setVisible(showArrows)
+    rightDecreaseSidePanels:setVisible(showArrows)
 
     leftIncreaseSidePanels:setEnabled(not modules.client_options.getOption('showLeftExtraPanel'))
     if g_platform.isMobile() then
@@ -103,11 +96,6 @@ end
 function setSidePanelVisible(panel, visible)
     if not panel then
         return
-    end
-
-    if visible and isExtraSidePanel(panel) and not areExtraSidePanelsSupported() and
-        not isSidePanelLayoutManaged() then
-        visible = false
     end
 
     if not visible then
@@ -335,20 +323,8 @@ function terminate()
     Keybind.delete("UI", "Clear All Texts")
 end
 
-local function applySidePanelVersionLimit()
-    if isSidePanelLayoutManaged() then
-        return
-    end
-    -- setSidePanelVisible() keeps the extra panels hidden on old versions, and
-    -- shows them again from the saved options on newer versions.
-    setSidePanelVisible(gameLeftPanel, modules.client_options.getOption('showLeftPanel'))
-    setSidePanelVisible(gameLeftExtraPanel, modules.client_options.getOption('showLeftExtraPanel'))
-    setSidePanelVisible(gameRightExtraPanel, modules.client_options.getOption('showRightExtraPanel'))
-end
-
 function onGameStart()
     show()
-    applySidePanelVersionLimit()
     updateSidePanelButtons()
     applyMobileMargins()
 end
@@ -2032,6 +2008,8 @@ function applyExtendedViewLayout(extendedView)
             btn:setMarginTop(0)
             btn:show()
         end
+        -- Hides the arrows again on old client versions.
+        updateSidePanelButtons()
 
         -- Reset bottom panel
         gameBottomPanel:setDraggable(false)

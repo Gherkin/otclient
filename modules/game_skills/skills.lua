@@ -68,6 +68,17 @@ local function setupUIButtons()
             end
         end
     end
+
+    -- Opens the XP analyser. The Analytics button is not shown on old client
+    -- versions, so this is the way to reach it there.
+    local experienceRow = skillsWindow:recursiveGetChildById('experience')
+    if experienceRow then
+        experienceRow.onClick = function()
+            if modules.game_analyser then
+                modules.game_analyser.toggleAnalysers('xpButton')
+            end
+        end
+    end
 end
 
 function skillController:onInit()
