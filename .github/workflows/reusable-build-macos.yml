@@ -19,6 +19,7 @@ jobs:
     if: ${{ github.event_name == 'push' || !github.event.pull_request.draft }}
     name: ${{ matrix.name }}-${{ matrix.buildtype }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
 
     concurrency:
       group: otclient-${{ github.workflow }}-${{ github.ref }}-${{ matrix.name }}-${{ matrix.buildtype }}
@@ -111,9 +112,13 @@ jobs:
           brew unlink libpng || true
           ls -la /usr/local/include/png* /usr/local/include/libpng* || echo "no Homebrew png headers in /usr/local/include"
 
+      # Homebrew has no prebuilt ccache for Intel, so installing it from there
+      # compiles LLVM first and takes hours. Download the official build instead.
       - name: CCache
+        timeout-minutes: 10
         uses: hendrikmuhs/ccache-action@v1.2.23
         with:
+          install: binary
           max-size: "500M"
           key: ccache-macos-${{ matrix.arch }}
 
