@@ -45,7 +45,7 @@ void crashHandler(int signum, siginfo_t* info, void* secret)
     ss << fmt::format("app name: {}\n", g_app.getName());
     ss << fmt::format("app version: {}\n", g_app.getVersion());
     ss << fmt::format("build compiler: {}\n", BUILD_COMPILER);
-    ss << fmt::format("build date: {}\n", __DATE__);
+    ss << fmt::format("build date: {}\n", g_app.getBuildDate());
     ss << fmt::format("build type: {}\n", BUILD_TYPE);
     ss << fmt::format("build revision: {} ({})\n", BUILD_REVISION, BUILD_COMMIT);
     ss << fmt::format("crash date: {}\n", stdext::date_time_string());

@@ -574,6 +574,16 @@ if(TOGGLE_PRE_COMPILED_HEADER)
   target_precompile_headers(otclient_core PRIVATE framework/pch.h)
   target_compile_definitions(otclient_core PRIVATE USE_PRECOMPILED_HEADERS)
   message(STATUS "Use precompiled header: ON")
+
+  # ccache can't cache files that use a precompiled header without these flags.
+  # It also needs CCACHE_SLOPPINESS=pch_defines,time_macros in the environment.
+  if(OPTIONS_ENABLE_CCACHE AND CCACHE)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+      target_compile_options(otclient_core PRIVATE "SHELL:$<$<COMPILE_LANGUAGE:CXX>:-Xclang -fno-pch-timestamp>")
+    elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+      target_compile_options(otclient_core PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fpch-preprocess>)
+    endif()
+  endif()
 else()
   message(STATUS "Use precompiled header: OFF")
 endif(TOGGLE_PRE_COMPILED_HEADER)
@@ -588,6 +598,16 @@ if(NOT WASM)
     PROPERTIES
       SKIP_PRECOMPILE_HEADERS ON
       SKIP_UNITY_BUILD_INCLUSION ON
+  )
+endif()
+
+# With ccache, __DATE__ can come from an older cached build. Passing the date in
+# makes ccache rebuild this one file when the date changes.
+if(OPTIONS_ENABLE_CCACHE AND CCACHE)
+  string(TIMESTAMP OTCLIENT_BUILD_DATE "%b %d %Y")
+  set_source_files_properties(framework/core/application.cpp PROPERTIES
+    COMPILE_DEFINITIONS "BUILD_DATE=\"${OTCLIENT_BUILD_DATE}\""
+    SKIP_UNITY_BUILD_INCLUSION ON
   )
 endif()
 
