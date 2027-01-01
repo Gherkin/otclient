@@ -9,28 +9,35 @@ permissions:
 
 env:
   LUKKA_RUN_VCPKG_SHA: "${{ vars.LUKKA_RUN_VCPKG_SHA != '' && vars.LUKKA_RUN_VCPKG_SHA || 'b3dd708d38df5c856fe1c18dc0d59ab771f93921' }}"
-  CMAKE_BUILD_PARALLEL_LEVEL: 2
-  MAKEFLAGS: "-j 2"
+  CMAKE_BUILD_PARALLEL_LEVEL: 4
+  MAKEFLAGS: "-j 4"
+  # Needed for ccache to cache files that use a precompiled header.
+  CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
 
 jobs:
   build:
     if: ${{ github.event_name == 'push' || !github.event.pull_request.draft }}
-    name: ${{ matrix.os }}-${{ matrix.buildtype }}
+    name: ${{ matrix.name }}-${{ matrix.buildtype }}
     runs-on: ${{ matrix.os }}
 
     concurrency:
-      group: otclient-${{ github.workflow }}-${{ github.ref }}-${{ matrix.os }}-${{ matrix.buildtype }}
+      group: otclient-${{ github.workflow }}-${{ github.ref }}-${{ matrix.name }}-${{ matrix.buildtype }}
       cancel-in-progress: true
 
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          # Cross-compiled on Intel: GitHub often has no free arm64 machine.
+          - name: macos-15
+            os: macos-15-intel
+            arch: arm64
             buildtype: macos-release
             triplet: arm64-osx
             cmake_build_type: Release
-          - os: macos-15-intel
+          - name: macos-15-intel
+            os: macos-15-intel
+            arch: x86_64
             buildtype: macos-release
             triplet: x64-osx
             cmake_build_type: Release
@@ -99,11 +106,16 @@ jobs:
 
       # Intel runners keep Homebrew in /usr/local, and Homebrew's libpng headers
       # in /usr/local/include shadow the vcpkg libpng (which has APNG support).
-      - name: Hide Homebrew libpng headers (Intel)
-        if: matrix.triplet == 'x64-osx'
+      - name: Hide Homebrew libpng headers
         run: |
           brew unlink libpng || true
           ls -la /usr/local/include/png* /usr/local/include/libpng* || echo "no Homebrew png headers in /usr/local/include"
+
+      - name: CCache
+        uses: hendrikmuhs/ccache-action@v1.2.23
+        with:
+          max-size: "500M"
+          key: ccache-macos-${{ matrix.arch }}
 
       - name: Configure and Build
         env:
@@ -116,6 +128,8 @@ jobs:
             -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}" \
             -DCMAKE_TOOLCHAIN_FILE=$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake \
             -DVCPKG_TARGET_TRIPLET="${VCPKG_TARGET_TRIPLET}" \
+            -DCMAKE_OSX_ARCHITECTURES="${{ matrix.arch }}" \
+            -DOPTIONS_ENABLE_CCACHE=ON \
             -DTOGGLE_BIN_FOLDER=ON \
             -DOPTIONS_ENABLE_IPO=OFF \
             -DOTCLIENT_BUILD_TESTS=OFF \
@@ -125,10 +139,16 @@ jobs:
 
           cmake --build "${BUILD_DIR}" --target otclient
 
+      - name: Check the program's CPU type
+        run: |
+          archs="$(lipo -archs "build-${{ matrix.buildtype }}/bin/OTClient.app/Contents/MacOS/OTClient")"
+          echo "Built for: ${archs}"
+          [ "${archs}" = "${{ matrix.arch }}" ]
+
       - name: Create app bundle archive
         env:
           BUILD_DIR: build-${{ matrix.buildtype }}
-          ARTIFACT_NAME: otclient-${{ matrix.os }}-${{ matrix.buildtype }}
+          ARTIFACT_NAME: otclient-${{ matrix.name }}-${{ matrix.buildtype }}
         run: |
           cd "${BUILD_DIR}/bin"
           xattr -cr OTClient.app
@@ -138,6 +158,6 @@ jobs:
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: otclient-${{ matrix.os }}-${{ matrix.buildtype }}-${{ github.sha }}
-          path: build-${{ matrix.buildtype }}/bin/otclient-${{ matrix.os }}-${{ matrix.buildtype }}.zip
+          name: otclient-${{ matrix.name }}-${{ matrix.buildtype }}-${{ github.sha }}
+          path: build-${{ matrix.buildtype }}/bin/otclient-${{ matrix.name }}-${{ matrix.buildtype }}.zip
           if-no-files-found: error
