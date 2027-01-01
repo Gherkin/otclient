@@ -29,10 +29,14 @@ local keys = {
 }
 
 local turnKeys = {
-    { "Control+Up",    North },
-    { "Control+Right", East },
-    { "Control+Down",  South },
-    { "Control+Left",  West },
+    { "Control+Up",      North },
+    { "Control+Right",   East },
+    { "Control+Down",    South },
+    { "Control+Left",    West },
+    { "Control+Numpad8", North },
+    { "Control+Numpad6", East },
+    { "Control+Numpad2", South },
+    { "Control+Numpad4", West },
 }
 
 WalkController = Controller:new()
